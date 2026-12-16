@@ -1,0 +1,61 @@
+{% extends 'billing/base.html' %}
+{% block billing_title %}Invoices{% endblock %}
+
+{% block content %}
+<div class="billing-header">
+    <h2><i class="fas fa-file-invoice"></i> All Invoices</h2>
+    <a href="{% url 'billing:invoice_create' %}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> New Invoice
+    </a>
+</div>
+
+<div class="billing-card">
+    <div class="billing-card-header">
+        <span>Invoices ({{ invoices|length }})</span>
+    </div>
+    <div style="overflow-x:auto;">
+        <table class="billing-table">
+            <thead>
+                <tr>
+                    <th>Invoice #</th>
+                    <th>Date</th>
+                    <th>Customer</th>
+                    <th>Status</th>
+                    <th class="text-end">Grand Total</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inv in invoices %}
+                <tr>
+                    <td><strong>{{ inv.invoice_number }}</strong></td>
+                    <td>{{ inv.invoice_date|date:"d M Y" }}</td>
+                    <td>{{ inv.customer.name }}</td>
+                    <td>
+                        <span class="badge badge-{{ inv.status }}">{{ inv.get_status_display }}</span>
+                    </td>
+                    <td class="text-end"><strong>₹ {{ inv.grand_total|floatformat:2 }}</strong></td>
+                    <td class="text-end">
+                        <a class="btn btn-sm btn-outline" href="{% url 'billing:invoice_detail' inv.pk %}">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                        <a class="btn btn-sm btn-primary" href="{% url 'billing:invoice_edit' inv.pk %}">
+                            <i class="fas fa-edit"></i>
+                        </a>
+                        <a class="btn btn-sm btn-danger" href="{% url 'billing:invoice_delete' inv.pk %}">
+                            <i class="fas fa-trash"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center" style="padding:30px;color:#94a3b8;">
+                        No invoices yet. <a href="{% url 'billing:invoice_create' %}">Create one</a>.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

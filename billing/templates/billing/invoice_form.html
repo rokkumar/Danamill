@@ -1,0 +1,180 @@
+{% extends 'billing/base.html' %}
+{% block billing_title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="billing-header">
+    <h2><i class="fas fa-file-invoice"></i> {{ title }}</h2>
+    <a href="{% url 'billing:invoice_list' %}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Back
+    </a>
+</div>
+
+<form method="post">
+    {% csrf_token %}
+
+    <!-- Invoice Header -->
+    <div class="billing-card">
+        <div class="billing-card-header">Invoice Details</div>
+        <div style="padding:20px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;">
+                <div class="form-group">
+                    <label class="form-label">Invoice Number</label>
+                    {{ form.invoice_number }}
+                    <small style="color:#94a3b8;font-size:11px;">Auto-generate if blank</small>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Date</label>
+                    {{ form.invoice_date }}
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Customer</label>
+                    {{ form.customer }}
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Status</label>
+                    {{ form.status }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Items -->
+    <div class="billing-card">
+        <div class="billing-card-header">
+            <span>Invoice Items</span>
+        </div>
+        <div style="padding:20px;">
+            {{ formset.management_form }}
+            <div id="formset-container">
+                {% for form_item in formset %}
+                <div class="formset-row">
+                    <div style="display:grid;grid-template-columns:60px 2fr 2fr 100px 100px 70px 100px 100px 40px;gap:8px;align-items:end;">
+                        <div>
+                            <label class="form-label">S.No</label>
+                            {{ form_item.s_no }}
+                        </div>
+                        <div>
+                            <label class="form-label">Product</label>
+                            {{ form_item.product }}
+                        </div>
+                        <div>
+                            <label class="form-label">Description</label>
+                            {{ form_item.description }}
+                        </div>
+                        <div>
+                            <label class="form-label">Pkg</label>
+                            {{ form_item.no_of_package }}
+                        </div>
+                        <div>
+                            <label class="form-label">Qty</label>
+                            {{ form_item.qty }}
+                        </div>
+                        <div>
+                            <label class="form-label">Unit</label>
+                            {{ form_item.unit }}
+                        </div>
+                        <div>
+                            <label class="form-label">Rate</label>
+                            {{ form_item.rate }}
+                        </div>
+                        <div>
+                            <label class="form-label">Freight</label>
+                            {{ form_item.freight }}
+                        </div>
+                        <div>
+                            {{ form_item.DELETE }}
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(3, 150px);gap:8px;margin-top:10px;">
+                        <div>
+                            <label class="form-label">CGST %</label>
+                            {{ form_item.cgst_rate }}
+                        </div>
+                        <div>
+                            <label class="form-label">SGST %</label>
+                            {{ form_item.sgst_rate }}
+                        </div>
+                        <div>
+                            <label class="form-label">IGST %</label>
+                            {{ form_item.igst_rate }}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <button type="button" class="btn btn-outline" id="add-row">
+                <i class="fas fa-plus"></i> Add Item
+            </button>
+        </div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:16px;">
+        <button type="submit" class="btn btn-success">
+            <i class="fas fa-save"></i> Save Invoice
+        </button>
+        <a href="{% url 'billing:invoice_list' %}" class="btn btn-secondary">Cancel</a>
+    </div>
+</form>
+{% endblock %}
+
+{% block js %}
+<script>
+(function() {
+    const container = document.getElementById('formset-container');
+    const addBtn = document.getElementById('add-row');
+    const totalForms = document.getElementById('id_items-TOTAL_FORMS');
+
+    // Auto-fill product details when product selected
+    function bindProductSelect(row) {
+        const select = row.querySelector('select[name$="-product"]');
+        if (!select) return;
+        select.addEventListener('change', function() {
+            const opt = select.options[select.selectedIndex];
+            if (!opt || !opt.value) return;
+            const rate = opt.dataset.rate || '';
+            const unit = opt.dataset.unit || 'KGS';
+            const desc = opt.dataset.desc || opt.text;
+            const gst = parseFloat(opt.dataset.gst || 18);
+
+            row.querySelector('[name$="-rate"]').value = rate;
+            row.querySelector('[name$="-unit"]').value = unit;
+            row.querySelector('[name$="-description"]').value = desc;
+            row.querySelector('[name$="-cgst_rate"]').value = (gst / 2).toFixed(2);
+            row.querySelector('[name$="-sgst_rate"]').value = (gst / 2).toFixed(2);
+            row.querySelector('[name$="-igst_rate"]').value = 0;
+        });
+    }
+
+    container.querySelectorAll('.formset-row').forEach(bindProductSelect);
+
+    addBtn.addEventListener('click', function() {
+        const currentCount = parseInt(totalForms.value, 10);
+        const firstRow = container.querySelector('.formset-row');
+        const newRow = firstRow.cloneNode(true);
+
+        newRow.innerHTML = newRow.innerHTML
+            .replace(/-(\d+)-/g, '-' + currentCount + '-')
+            .replace(/_(\d+)_/g, '_' + currentCount + '_');
+
+        newRow.querySelectorAll('input, select, textarea').forEach(el => {
+            if (el.type === 'checkbox') el.checked = false;
+            else if (el.tagName === 'SELECT') el.selectedIndex = 0;
+            else if (el.type !== 'hidden') el.value = '';
+        });
+
+        newRow.querySelector('[name$="-s_no"]').value = currentCount + 1;
+        newRow.querySelector('[name$="-cgst_rate"]').value = 9;
+        newRow.querySelector('[name$="-sgst_rate"]').value = 9;
+        newRow.querySelector('[name$="-igst_rate"]').value = 0;
+        newRow.querySelector('[name$="-unit"]').value = 'KGS';
+        newRow.querySelector('[name$="-freight"]').value = 0;
+        newRow.querySelector('[name$="-no_of_package"]').value = 0;
+
+        bindProductSelect(newRow);
+        container.appendChild(newRow);
+        totalForms.value = currentCount + 1;
+    });
+})();
+</script>
+{% endblock %}

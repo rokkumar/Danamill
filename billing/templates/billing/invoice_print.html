@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>{{ invoice.invoice_number }} — Print</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; font-size: 12px; margin: 20px; color: #000; }
+        .hsn { border: 1px solid #333; padding: 4px 12px; display: inline-block; font-weight: bold; margin-bottom: 10px; }
+        .header { display: flex; justify-content: space-between; margin-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #333; padding: 5px 6px; text-align: right; font-size: 11px; }
+        th { background: #e5e7eb; text-align: center; font-weight: bold; }
+        td.left { text-align: left; }
+        td.center { text-align: center; }
+        tfoot td { font-weight: bold; background: #f3f4f6; }
+        .words { margin-top: 12px; font-weight: bold; font-size: 12px; }
+        .gross { text-align: right; font-weight: bold; font-size: 15px; margin-top: 8px; }
+        .no-print { margin-bottom: 12px; }
+        .no-print button { padding: 8px 16px; margin-right: 8px; cursor: pointer; }
+        @media print {
+            .no-print { display: none; }
+            body { margin: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()">🖨 Print</button>
+        <button onclick="window.close()">Close</button>
+    </div>
+
+    <div class="hsn">
+        HSN Code: {{ invoice.items.first.product.hsn_code|default:"39159029" }}
+    </div>
+
+    <div class="header">
+        <div>
+            <strong>Invoice No:</strong> {{ invoice.invoice_number }}<br>
+            <strong>Date:</strong> {{ invoice.invoice_date|date:"d/m/Y" }}
+        </div>
+        <div style="text-align:right;">
+            <strong>Customer:</strong> {{ invoice.customer.name }}<br>
+            {% if invoice.customer.gstin %}<strong>GSTIN:</strong> {{ invoice.customer.gstin }}<br>{% endif %}
+            {% if invoice.customer.address %}{{ invoice.customer.address }}{% endif %}
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>S. No.</th>
+                <th>Description of Goods</th>
+                <th>No of Package</th>
+                <th>Qty</th>
+                <th>Unit</th>
+                <th>Rate</th>
+                <th>Amount</th>
+                <th>Freight</th>
+                <th>Taxable Value</th>
+                <th>CGST 9%</th>
+                <th>SGST 9%</th>
+                <th>IGST 18%</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td class="center">{{ item.s_no }}</td>
+                <td class="left">{{ item.description|default:item.product.name }}</td>
+                <td>{{ item.no_of_package|floatformat:2 }}</td>
+                <td>{{ item.qty|floatformat:3 }}</td>
+                <td class="center">{{ item.unit }}</td>
+                <td>{{ item.rate|floatformat:3 }}</td>
+                <td>{{ item.amount|floatformat:2 }}</td>
+                <td>{{ item.freight|floatformat:2 }}</td>
+                <td>{{ item.taxable_value|floatformat:2 }}</td>
+                <td>{{ item.cgst_amount|floatformat:2 }}</td>
+                <td>{{ item.sgst_amount|floatformat:2 }}</td>
+                <td>{{ item.igst_amount|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="3" class="center">TOTAL</td>
+                <td>{{ invoice.subtotal|floatformat:3 }}</td>
+                <td colspan="3"></td>
+                <td>{{ invoice.total_freight|floatformat:2 }}</td>
+                <td>{{ invoice.total_taxable|floatformat:2 }}</td>
+                <td>{{ invoice.total_cgst|floatformat:2 }}</td>
+                <td>{{ invoice.total_sgst|floatformat:2 }}</td>
+                <td>{{ invoice.total_igst|floatformat:2 }}</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="words">Amount in words: {{ invoice.amount_in_words }}</div>
+    <div class="gross">Gross: ₹ {{ invoice.grand_total|floatformat:2 }}</div>
+</body>
+</html>
