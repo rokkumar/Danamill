@@ -19,6 +19,10 @@ from production.models import Production
 from dispatch.models import Dispatch
 from quality.models import Quality
 
+from billing.models import Invoice, Customer, Product
+from django.db.models import Sum, Count
+from django.utils import timezone
+
 
 staff_only = user_passes_test(
     lambda u: u.is_authenticated and u.is_staff,
@@ -187,6 +191,45 @@ def dashboard_view(request):
     passed_qc = Quality.objects.filter(qc_result='Pass').count()
     qc_pass_rate = round((passed_qc / total_qc_tests) * 100, 1) if total_qc_tests else 0
 
+        # ---------------------------------------------------------
+    # 8. BILLING — GST Invoices
+    # ---------------------------------------------------------
+    billing_qs = Invoice.objects.all()
+
+    total_invoices = billing_qs.count()
+    total_billing_revenue = billing_qs.aggregate(
+        t=Sum('grand_total')
+    )['t'] or Decimal('0.00')
+
+    paid_qs = billing_qs.filter(status='paid')
+    paid_count = paid_qs.count()
+    paid_amount = paid_qs.aggregate(t=Sum('grand_total'))['t'] or Decimal('0.00')
+
+    pending_qs = billing_qs.exclude(status='paid').exclude(status='cancelled')
+    pending_count = pending_qs.count()
+    pending_amount = pending_qs.aggregate(t=Sum('grand_total'))['t'] or Decimal('0.00')
+
+    cancelled_count = billing_qs.filter(status='cancelled').count()
+
+    this_month_invoices = billing_qs.filter(
+        invoice_date__range=(this_month_first, this_month_last)
+    )
+    this_month_billing_amount = this_month_invoices.aggregate(
+        t=Sum('grand_total')
+    )['t'] or Decimal('0.00')
+    this_month_invoice_count = this_month_invoices.count()
+
+    recent_invoices = Invoice.objects.select_related('customer').order_by(
+        '-invoice_date', '-id'
+    )[:5]
+
+    top_customers = Customer.objects.annotate(
+        invoice_count=Count('invoices'),
+        total_spent=Sum('invoices__grand_total'),
+    ).filter(invoice_count__gt=0).order_by('-total_spent')[:5]
+
+    total_billing_products = Product.objects.filter(is_active=True).count()
+
     # ---------------------------------------------------------
     # Context
     # ---------------------------------------------------------
@@ -233,6 +276,19 @@ def dashboard_view(request):
         # QUALITY
         'total_qc_tests': total_qc_tests,
         'qc_pass_rate': qc_pass_rate,
+
+        # BILLING
+        'total_invoices': total_invoices,
+        'total_billing_revenue': total_billing_revenue,
+        'paid_count': paid_count,
+        'paid_amount': paid_amount,
+        'pending_count': pending_count,
+        'pending_amount': pending_amount,
+        'cancelled_count': cancelled_count,
+        'this_month_billing_amount': this_month_billing_amount,
+        'this_month_invoice_count': this_month_invoice_count,
+        'recent_invoices': recent_invoices,
+        'top_customers': top_customers,
     }
 
     return render(request, 'reports/dashboard.html', context)

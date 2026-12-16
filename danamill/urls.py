@@ -57,6 +57,7 @@ urlpatterns = [
     path('dashboard/dispatch/', include('dispatch.urls')),
     # path('dashboard/reports/', include('reports.urls')),
     path('dashboard/events/', include('events.urls')),
+    path('billing/', include('billing.urls')),
 ]
 
 

@@ -43,7 +43,13 @@ INSTALLED_APPS = [
     'reports',
     'ledger',
     'events',
+    'billing',
 ]
+
+# GST Settings (optional)
+GST_CGST_RATE = 9
+GST_SGST_RATE = 9
+GST_IGST_RATE = 18
 
 
 MIDDLEWARE = [
